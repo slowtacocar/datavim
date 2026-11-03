@@ -416,7 +416,7 @@ make build
 make install
 make test
 make bench
-DATAVIM_LIVE_TESTS=1 go test -run 'TestLive(Databases|Pagination)' -v .
+DATAVIM_LIVE_TESTS=1 go test -run 'TestLive(Databases|Pagination)' -v ./internal/database
 ```
 
 The live tests use saved connections and run constant SELECTs, a read-only
@@ -429,3 +429,29 @@ A 160×45 simulated-screen benchmark with 10,000 rows measured about 4.5–5 ms 
 viewport draw at 20, 200, and 2,000 columns on this machine. This measures local
 rendering, not network query time or terminal transmission. The binary uses
 viewport dimensions rather than total column count to bound rendering work.
+
+## Code layout
+
+```text
+cmd/dvim/              executable entry point
+internal/config/       saved settings, profiles, and config paths
+internal/database/     PostgreSQL/Snowflake sessions, streaming, metadata, and writes
+internal/editor/       Neovim process, RPC grid, rendering, and input
+internal/editorassets/ bundled Neovim configuration and plugin assets
+internal/workspace/    saved tab models and atomic workspace persistence
+internal/updater/      Git update checks and installation
+internal/theme/        terminal palette and clipped drawing primitives
+internal/tui/          application lifecycle, tabs, dialogs, pickers, and result table
+internal/testutil/     SQLite fixtures and simulated screens used only by tests
+```
+
+The entry point loads settings and starts the TUI. Database sessions and editor
+RPC details stay private to their packages; the TUI coordinates them through
+methods and editor callbacks. Each tab owns its session, pager, and pending
+edits. Background workers post UI changes through the workbench event queue.
+The database package handles transaction boundaries; the TUI stages edits and
+submits a complete batch only when Apply is selected.
+
+Tests live beside the code they exercise. SQLite fixtures are injected by tests
+and are not linked into `dvim`. Build and self-update commands both target
+`./cmd/dvim`.

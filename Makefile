@@ -1,7 +1,7 @@
 .PHONY: build install test bench
 
 build:
-	go build -trimpath -ldflags='-s -w' -o bin/dvim .
+	go build -trimpath -ldflags='-s -w' -o bin/dvim ./cmd/dvim
 
 install: build
 	mkdir -p $(HOME)/.local/bin
@@ -11,4 +11,4 @@ test:
 	go test -race ./...
 
 bench:
-	go test -run '^$$' -bench BenchmarkTableScroll -benchmem .
+	go test -run '^$$' -bench BenchmarkTableScroll -benchmem ./internal/tui
