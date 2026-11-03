@@ -1,0 +1,9 @@
+/bin/
+/dist/
+/.venv/
+/.pytest_cache/
+config.toml
+*.test
+*.prof
+# Local compatibility link for an already-running Python prototype.
+/src

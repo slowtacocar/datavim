@@ -1,0 +1,31 @@
+# datavim creates this file through its Connections and Settings screens.
+# This file documents the saved format; editing it is optional.
+page_size = 200
+nvim_config = false
+
+[connections."Local PostgreSQL"]
+driver = "postgresql"
+auth = "password"
+host = "localhost"
+port = 5432
+dbname = "my_database"
+user = "my_user"
+sslmode = "disable"
+enabled_schemas = ["public"]
+# Passwords come from .pgpass or libpq environment settings.
+# Alternatively: password = "${MY_DATABASE_PASSWORD}"
+
+[connections."PostgreSQL IAM"]
+driver = "postgresql"
+auth = "iam"
+host = "my-database.example.us-east-1.rds.amazonaws.com"
+port = 5432
+dbname = "my_database"
+user = "my_database_user"
+aws_profile = "my-sso-profile"
+region = "us-east-1"
+
+[connections."Snowflake"]
+driver = "snowflake"
+connection_name = "default"
+enabled_schemas = ["PUBLIC", "ANALYTICS"]
