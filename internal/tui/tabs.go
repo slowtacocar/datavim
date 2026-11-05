@@ -86,7 +86,7 @@ func (u *Workbench) createTab(saved workspace.SavedTab) *workspaceTab {
 	ctx, cancel := context.WithCancel(u.ctx)
 	t := &workspaceTab{saved: saved, editor: editor.New(), table: newTable(), name: saved.Connection, ctx: ctx, cancel: cancel}
 	if t.isTable() {
-		t.editor.SetTitle(" Filter · WHERE / ORDER BY ")
+		t.editor.SetTitle(" Query suffix ")
 		t.table.SetTitle(" Results · Shift+Enter related rows ")
 	}
 	t.setBuffer(saved.Buffer)

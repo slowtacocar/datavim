@@ -66,7 +66,7 @@ func (u *Workbench) applyTableEdits(tab *workspaceTab) {
 				return
 			}
 			if query == "" {
-				query, _ = database.TableQuery(*tab.saved.Table, u.config.Connections[tab.name].Str("driver"), strings.Join(tab.saved.Buffer.Lines, "\n"))
+				query = database.TableQuery(*tab.saved.Table, u.config.Connections[tab.name].Str("driver"), strings.Join(tab.saved.Buffer.Lines, "\n"))
 			}
 			tab.focusResults = true
 			u.executeTabQuery(tab, query)

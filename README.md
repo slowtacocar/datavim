@@ -225,16 +225,19 @@ stores; the workspace records only connection names.
 
 **Query tabs** (Ctrl+T) keep the full SQL editor and accept arbitrary SQL, as before.
 **Table tabs** (Ctrl+Space → select a table) have a shorter Neovim editor above
-larger results. The editor contains only optional `WHERE` and `ORDER BY` clauses:
+larger results. The editor contains SQL appended after `SELECT * FROM` and the
+quoted table name:
 
 ```sql
 WHERE status = 'active'
 ORDER BY created_at DESC
+LIMIT 100
 ```
 
-Running the filter prefixes `SELECT * FROM` and the quoted table name. An empty
-filter selects all rows using normal result pagination. The table name, tab type,
-and filter persist with the workspace. Restoring a workspace does not run SQL.
+The buffer is appended verbatim, so `LIMIT`, `OFFSET`, and other SQL clauses
+work as supported by the database. An empty buffer selects all rows using
+normal result pagination. The table name, tab type, and buffer persist with the
+workspace. Restoring a workspace does not run SQL.
 Selecting an unloaded restored table in the picker runs its saved filter.
 
 **Shift+Enter** with a result cell selected opens related rows in table tabs.

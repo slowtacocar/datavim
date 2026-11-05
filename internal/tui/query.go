@@ -28,14 +28,12 @@ func (u *Workbench) runQuery() {
 	}
 	tab.setBuffer(snapshot)
 	u.queueWorkspaceSave()
-	query := strings.TrimSpace(strings.Join(snapshot.Lines, "\n"))
+	query := strings.Join(snapshot.Lines, "\n")
 	if tab.isTable() {
 		profile := u.config.Connections[tab.name]
-		query, err = database.TableQuery(*tab.saved.Table, profile.Str("driver"), query)
-		if err != nil {
-			tab.showError(err.Error())
-			return
-		}
+		query = database.TableQuery(*tab.saved.Table, profile.Str("driver"), query)
+	} else {
+		query = strings.TrimSpace(query)
 	}
 	if query == "" {
 		tab.status.SetText(" Buffer is empty")
