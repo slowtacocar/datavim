@@ -38,7 +38,6 @@ type workspaceTab struct {
 	pageInfo                      *tview.TextView
 	previousPage, nextPage        *tview.Button
 	pendingTable                  *tableOpenRequest
-	focusResults                  bool
 	db                            *database.Database
 	name                          string
 	busy, started, closed, unread bool
@@ -152,6 +151,7 @@ func (u *Workbench) createTab(saved workspace.SavedTab) *workspaceTab {
 			})
 		},
 	})
+	t.table.onPaste = func(text string) { u.requestTableEdit("update", &text) }
 	t.table.onCopy = func(text string) {
 		u.screen.SetClipboard([]byte(text))
 		t.status.SetText(" Cell copied to terminal clipboard · y / Ctrl+C copies selected cell")

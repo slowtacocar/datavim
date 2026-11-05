@@ -148,6 +148,7 @@ failed connection attempts leave its previous session available.
 | Key | Action |
 | --- | --- |
 | Ctrl+Enter / F5 | Execute the entire editor buffer |
+| F1 | Show all shortcuts (the footer also follows the focused pane) |
 | F2 | Connections and settings |
 | Ctrl+Space | Fuzzy search tables across all saved connections |
 | Ctrl+F (results focused) | Fuzzy search result columns and jump to one |
@@ -164,10 +165,11 @@ failed connection attempts leave its previous session available.
 | Shift+wheel / horizontal wheel | Scroll results horizontally |
 | Arrow keys / PageUp / PageDown | Navigate results when focused |
 | y / Ctrl+C | Copy the selected result cell through OSC 52 |
+| Paste (table results) | Replace and stage the selected cell value directly |
 | Shift+Enter | Follow foreign keys from the selected cell in a table tab |
 | Enter (table results) | Edit the selected cell |
 | Delete (table results) | Mark a row for deletion; repeat to undo |
-| Insert / a (table results) | Draft and stage a new row |
+| Insert / a (table results) | Add a blank row directly to the table |
 | F6 / Apply | Commit this tab’s pending edits in one transaction |
 | F7 / Discard | Discard this tab’s pending edits |
 | [ / ] or Previous / Next buttons | Previous / next result page when results are focused |
@@ -238,7 +240,8 @@ The buffer is appended verbatim, so `LIMIT`, `OFFSET`, and other SQL clauses
 work as supported by the database. An empty buffer selects all rows using
 normal result pagination. The table name, tab type, and buffer persist with the
 workspace. Restoring a workspace does not run SQL.
-Selecting an unloaded restored table in the picker runs its saved filter.
+Selecting an unloaded restored table in the picker runs its saved filter. Loading
+results keeps the current focus, so it will not interrupt typing in the editor.
 
 **Shift+Enter** with a result cell selected opens related rows in table tabs.
 The popup lists declared incoming and outgoing foreign keys involving that
@@ -262,15 +265,17 @@ Esc closes it. Shift+Enter, like Ctrl+Enter, requires extended keyboard reportin
 ## Editing table rows
 
 Table tabs with a declared primary key support **Enter** to edit a cell,
-**Delete** to mark a row for deletion after confirmation, and **Insert** or **a** to draft
-a new row. Query tabs, tables without a primary key, generated columns, and
-connections configured read-only do not offer editing.
+**Delete** to mark a row for deletion after confirmation, and **Insert** or **a**
+to add a blank row directly to the table. The new row is selected so you can
+fill its cells using Enter or paste. Query tabs, tables without a primary key,
+generated columns, and connections configured read-only do not offer editing.
 
 Cell editors support multiline text and an explicit NULL checkbox for nullable
-columns. **Ctrl+Enter** stages the value; Tab moves to the buttons. In the new-row dialog,
-Enter edits a field, Use default omits it from the INSERT, and Ctrl+Enter stages
-the draft. Fields marked * are required; server defaults and generated values
-are handled by the database.
+columns. **Ctrl+Enter** stages the value; Tab moves to the buttons. Pasting with a
+cell selected replaces its value directly and stages the change without a dialog.
+New-row cells you leave untouched are omitted from the INSERT, allowing database
+defaults and generated values to apply. Required values must be filled before
+Apply can succeed.
 
 Updates and deletes use every column of the original primary key, even when
 changing a key value. Primary-key and column metadata are rechecked before the

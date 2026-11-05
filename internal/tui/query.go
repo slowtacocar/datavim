@@ -101,10 +101,7 @@ func (u *Workbench) executeTabQuery(tab *workspaceTab, query string) {
 				tab.status.SetText(" " + tab.resultNotice + " ·" + tab.status.GetText(false))
 				tab.resultNotice = ""
 			}
-			if tab.focusResults && tab == u.workspaceTab && !u.modal {
-				u.app.SetFocus(tab.table)
-				tab.focusResults = false
-			}
+
 		})
 	}()
 }

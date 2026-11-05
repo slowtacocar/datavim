@@ -89,9 +89,6 @@ func (u *Workbench) stageTableMutation(request *tableEditRequest, m database.Tab
 			e.values = append([]database.Cell(nil), e.original...)
 		} else {
 			e.values = make([]database.Cell, len(request.result.Columns))
-			for i := range e.values {
-				e.values[i] = database.Cell{Text: "DEFAULT"}
-			}
 		}
 		e.mutation.Changes = nil
 		if e.mutation.Kind == "delete" {
@@ -166,6 +163,11 @@ func (u *Workbench) stageTableMutation(request *tableEditRequest, m database.Tab
 	}
 	u.closeDialog()
 	u.renderEdits(t)
+	if m.Kind == "insert" {
+		t.table.row = len(t.table.result.Rows) - 1
+		t.table.col = 0
+		t.table.ensureSelected()
+	}
 	u.app.SetFocus(t.table)
 }
 func (u *Workbench) discardEdits(t *workspaceTab) {

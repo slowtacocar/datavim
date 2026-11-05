@@ -53,7 +53,9 @@ func TestUITableTabSingletonFilterAndRelations(t *testing.T) {
 		}
 		u.openTableTab("Demo", table, nil)
 	})
-	waitUI(t, u, func() bool { return u.isTable() && u.editor.Ready() && !u.busy && u.pager != nil && u.table.HasFocus() })
+	waitUI(t, u, func() bool {
+		return u.isTable() && u.editor.Ready() && !u.busy && u.pager != nil && u.editor.HasFocus()
+	})
 	tab := u.workspaceTab
 	u.post(func() {
 		filter := `WHERE id >= 2 ORDER BY id LIMIT 1`
@@ -161,5 +163,48 @@ func TestLiveForeignKeyIntrospection(t *testing.T) {
 			}
 			t.Logf("%d tables/views, %d foreign keys", len(data.Tables), len(data.ForeignKeys))
 		})
+	}
+}
+
+func TestTableLoadKeepsEditorFocusWhileTyping(t *testing.T) {
+	u, _, _ := startTestUI(t)
+	gate := make(chan struct{})
+	defer func() {
+		select {
+		case <-gate:
+		default:
+			close(gate)
+		}
+	}()
+	u.post(func() {
+		u.closeDialog()
+		u.connector = func(ctx context.Context, p appconfig.Profile, limit int) (*database.Database, error) {
+			select {
+			case <-gate:
+				return testConnectDatabase(ctx, p, limit)
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		u.openTableTab("Demo", database.TableName{Schema: "main", Name: "demo"}, nil)
+	})
+	waitUI(t, u, func() bool { return u.busy && u.editor.Ready() && u.editor.HasFocus() })
+	if _, err := u.editor.Client().Input("iWHERE id > 10"); err != nil {
+		t.Fatal(err)
+	}
+	// Ensure Neovim has processed the typing before releasing the connection.
+	var mode string
+	if err := u.editor.Client().ExecLua("return vim.api.nvim_get_mode().mode", &mode); err != nil || mode != "i" {
+		t.Fatal("insert mode", mode, err)
+	}
+	close(gate)
+	waitUI(t, u, func() bool { return !u.busy && u.table.result != nil })
+	waitUI(t, u, func() bool { return u.editor.HasFocus() })
+	lines, err := u.editor.Client().BufferLines(0, 0, -1, true)
+	if err != nil || string(lines[0]) != "WHERE id > 10" {
+		t.Fatal("loading interrupted typed SQL", lines, err)
+	}
+	if err = u.editor.Client().ExecLua("return vim.api.nvim_get_mode().mode", &mode); err != nil || mode != "i" {
+		t.Fatal("loading changed insert mode", mode, err)
 	}
 }

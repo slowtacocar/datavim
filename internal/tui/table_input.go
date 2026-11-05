@@ -118,3 +118,11 @@ func (t *virtualTable) MouseHandler() func(tview.MouseAction, *tcell.EventMouse,
 		return true, nil
 	})
 }
+
+func (t *virtualTable) PasteHandler() func(string, func(tview.Primitive)) {
+	return t.WrapPasteHandler(func(text string, focus func(tview.Primitive)) {
+		if t.onPaste != nil {
+			t.onPaste(text)
+		}
+	})
+}

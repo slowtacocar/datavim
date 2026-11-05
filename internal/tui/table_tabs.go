@@ -49,7 +49,6 @@ func (u *Workbench) openTableTab(connection string, table database.TableName, fi
 	tab := u.createTab(workspace.SavedTab{Kind: "table", Table: &table, Connection: connection, Buffer: workspace.BufferSnapshot{Lines: strings.Split(text, "\n"), Cursor: [2]int{1, 0}, Modified: text != ""}})
 	u.activateTab(tab)
 	query := database.TableQuery(table, profile.Str("driver"), text)
-	tab.focusResults = true
 	u.connectTab(tab, connection, query)
 	return tab
 }
@@ -72,7 +71,6 @@ func (u *Workbench) applyPendingTableOpen(tab *workspaceTab) {
 	u.queueWorkspaceSave()
 	profile := u.config.Connections[tab.name]
 	query := database.TableQuery(*tab.saved.Table, profile.Str("driver"), request.filter)
-	tab.focusResults = true
 	if tab.db == nil {
 		u.connectTab(tab, tab.name, query)
 	} else {

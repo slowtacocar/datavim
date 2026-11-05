@@ -21,6 +21,7 @@ type virtualTable struct {
 	onFocusEditor func()
 	onPage        func(int)
 	onCopy        func(string)
+	onPaste       func(string)
 }
 
 func newTable() *virtualTable {

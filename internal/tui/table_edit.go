@@ -17,9 +17,13 @@ type tableEditRequest struct {
 	result   *database.Result
 	row, col int
 	kind     string
+	pasted   *string
 }
 
 func (u *Workbench) startTableEdit(kind string) {
+	u.requestTableEdit(kind, nil)
+}
+func (u *Workbench) requestTableEdit(kind string, pasted *string) {
 	tab := u.workspaceTab
 	if u.modal || !tab.table.HasFocus() {
 		return
@@ -40,7 +44,7 @@ func (u *Workbench) startTableEdit(kind string) {
 	if r == nil || len(r.Columns) == 0 {
 		return
 	}
-	request := &tableEditRequest{tab: tab, result: r, row: tab.table.row, col: tab.table.col, kind: kind}
+	request := &tableEditRequest{tab: tab, result: r, row: tab.table.row, col: tab.table.col, kind: kind, pasted: pasted}
 	if kind != "insert" && (request.row < 0 || request.row >= len(r.Rows) || request.col < 0 || request.col >= len(r.Columns)) {
 		return
 	}
@@ -80,7 +84,16 @@ func (u *Workbench) presentTableEdit(request *tableEditRequest, s database.Catal
 		}
 	}
 	if request.kind == "insert" {
-		u.showInsertDraft(&insertDraft{request: request, key: key, columns: columns, values: map[string]*string{}})
+		u.stageTableMutation(request, database.TableMutation{Kind: "insert", Table: *tab.saved.Table, PrimaryKey: key.Columns})
+		for i, name := range tab.table.result.Columns {
+			for _, c := range columns {
+				if c.Name == name && !c.Generated {
+					tab.table.col = i
+					tab.table.ensureSelected()
+					return
+				}
+			}
+		}
 		return
 	}
 	source := request.result
@@ -145,6 +158,15 @@ func (u *Workbench) presentTableEdit(request *tableEditRequest, s database.Catal
 	value := database.CellRaw(cell)
 	if cell.Null {
 		value = ""
+	}
+	if request.row < len(tab.editRefs) {
+		if pending := tab.edits[tab.editRefs[request.row]]; pending != nil && pending.mutation.Kind == "insert" && !pending.fields[name] {
+			value = ""
+		}
+	}
+	if request.pasted != nil {
+		u.stageTableMutation(request, database.TableMutation{Kind: "update", Table: *tab.saved.Table, PrimaryKey: key.Columns, Original: original, Changes: []database.CellChange{{Name: name, Value: request.pasted}}})
+		return
 	}
 	u.editValueDialog(" Edit "+name+" ", value, cell.Null, meta.Nullable, func(value *string) {
 		u.stageTableMutation(request, database.TableMutation{Kind: "update", Table: *tab.saved.Table, PrimaryKey: key.Columns, Original: original, Changes: []database.CellChange{{Name: name, Value: value}}})

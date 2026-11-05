@@ -82,9 +82,6 @@ func (u *Workbench) connectTab(tab *workspaceTab, name, pendingQuery string) {
 			u.queueWorkspaceSave()
 			if tab == u.workspaceTab {
 				u.refreshTitle()
-				if !u.modal {
-					u.app.SetFocus(tab.editor)
-				}
 			}
 			if tab.pendingTable != nil {
 				u.applyPendingTableOpen(tab)

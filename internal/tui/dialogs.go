@@ -10,6 +10,7 @@ func center(p tview.Primitive, w, h int) tview.Primitive {
 	return tview.NewFlex().AddItem(nil, 0, 1, false).AddItem(tview.NewFlex().SetDirection(tview.FlexRow).AddItem(nil, 0, 1, false).AddItem(p, h, 1, true).AddItem(nil, 0, 1, false), w, 1, true).AddItem(nil, 0, 1, false)
 }
 func (u *Workbench) dialog(p tview.Primitive, w, h int) {
+	u.dialogReturnFocus = nil
 	u.closePendingEdit()
 	u.columnPicker = nil
 	u.closeRelationPicker()
@@ -24,6 +25,8 @@ func (u *Workbench) dialog(p tview.Primitive, w, h int) {
 	u.app.SetFocus(p)
 }
 func (u *Workbench) closeDialog() {
+	returnFocus := u.dialogReturnFocus
+	u.dialogReturnFocus = nil
 	u.closePendingEdit()
 	column := u.columnPicker
 	u.columnPicker = nil
@@ -36,7 +39,9 @@ func (u *Workbench) closeDialog() {
 	u.newTabPicker = false
 	u.pages.RemovePage("dialog")
 	if u.workspaceTab != nil {
-		if column != nil {
+		if returnFocus != nil {
+			u.app.SetFocus(returnFocus)
+		} else if column != nil {
 			u.app.SetFocus(u.table)
 		} else {
 			u.app.SetFocus(u.editor)

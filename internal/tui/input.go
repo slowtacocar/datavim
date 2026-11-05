@@ -29,6 +29,10 @@ func (u *Workbench) key(event *tcell.EventKey) *tcell.EventKey {
 		u.showConnections()
 		return nil
 	}
+	if !u.modal && event.Key() == tcell.KeyF1 {
+		u.showHelp()
+		return nil
+	}
 	if !u.modal {
 		if u.table.HasFocus() && (event.Key() == tcell.KeyCtrlF || event.Key() == tcell.KeyRune && event.Rune() == 'f' && event.Modifiers()&tcell.ModCtrl != 0) {
 			u.showColumnPicker()

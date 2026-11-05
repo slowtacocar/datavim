@@ -58,40 +58,24 @@ func TestUITableEditUpdateInsertDelete(t *testing.T) {
 	screen.InjectKey(tcell.KeyF6, 0, 0)
 	waitUI(t, u, func() bool { return !u.busy && !u.dirty() && u.table.result.Rows[0][0].Text == "2" })
 	u.post(func() { filter := `WHERE id = 20000`; u.openTableTab("Demo", *u.saved.Table, &filter) })
-	waitUI(t, u, func() bool { return !u.busy && len(u.table.result.Rows) == 0 && u.table.HasFocus() })
-	screen.InjectKey(tcell.KeyInsert, 0, 0)
-	waitUI(t, u, func() bool { return u.modal })
+	waitUI(t, u, func() bool { return !u.busy && len(u.table.result.Rows) == 0 && u.editor.HasFocus() })
+
+	u.post(func() { u.app.SetFocus(u.table) })
+	waitUI(t, u, func() bool { return u.table.HasFocus() })
+	screen.InjectKey(tcell.KeyRune, 'a', 0)
+	waitUI(t, u, func() bool { return !u.modal && u.table.HasFocus() && len(u.table.result.Rows) == 1 && u.dirty() })
 	screen.InjectKey(tcell.KeyEnter, 0, 0)
-	waitUI(t, u, func() bool {
-		_, dialog := u.pages.GetFrontPage()
-		form := findForm(dialog)
-		return form != nil && form.GetFormItemByLabel("Value") != nil
-	})
+	waitUI(t, u, func() bool { return u.modal })
 	setEditText(t, u, "20000")
 	screen.InjectKey(tcell.KeyEnter, 0, tcell.ModCtrl)
-	waitUI(t, u, func() bool {
-		_, dialog := u.pages.GetFrontPage()
-		form := findForm(dialog)
-		return u.modal && (form == nil || form.GetFormItemByLabel("Value") == nil)
-	})
-	screen.InjectKey(tcell.KeyDown, 0, 0)
+	waitUI(t, u, func() bool { return !u.modal && u.table.result.Rows[0][0].Text == "20000" })
+	screen.InjectKey(tcell.KeyRight, 0, 0)
 	screen.InjectKey(tcell.KeyEnter, 0, 0)
-	waitUI(t, u, func() bool {
-		_, dialog := u.pages.GetFrontPage()
-		form := findForm(dialog)
-		return form != nil && form.GetFormItemByLabel("Value") != nil
-	})
+	waitUI(t, u, func() bool { return u.modal })
 	setEditText(t, u, "new row")
 	screen.InjectKey(tcell.KeyEnter, 0, tcell.ModCtrl)
-	waitUI(t, u, func() bool {
-		_, dialog := u.pages.GetFrontPage()
-		form := findForm(dialog)
-		return u.modal && (form == nil || form.GetFormItemByLabel("Value") == nil)
-	})
-	screen.InjectKey(tcell.KeyEnter, 0, tcell.ModCtrl)
-	waitUI(t, u, func() bool {
-		return !u.modal && !u.busy && len(u.table.result.Rows) == 1 && u.table.result.Rows[0][0].Text == "20000" && u.table.result.Rows[0][1].Text == "new row"
-	})
+	waitUI(t, u, func() bool { return !u.modal && u.table.result.Rows[0][1].Text == "new row" })
+
 	waitUI(t, u, func() bool { return u.dirty() })
 	screen.InjectKey(tcell.KeyF6, 0, 0)
 	waitUI(t, u, func() bool {
@@ -164,4 +148,85 @@ func fixtureName(db *database.Database, target *string) error {
 		*target = r.Rows[0][0].Text
 	}
 	return err
+}
+
+func pasteIntoScreen(screen tcell.SimulationScreen, text string) {
+	screen.PostEventWait(tcell.NewEventPaste(true))
+	for _, r := range text {
+		switch r {
+		case '\n':
+			screen.InjectKey(tcell.KeyEnter, 0, 0)
+		case '\t':
+			screen.InjectKey(tcell.KeyTab, 0, 0)
+		default:
+			screen.InjectKey(tcell.KeyRune, r, 0)
+		}
+	}
+	screen.PostEventWait(tcell.NewEventPaste(false))
+}
+
+func TestUIBlankRowsAndDirectPaste(t *testing.T) {
+	u, screen, _ := startTestUI(t)
+	u.post(func() { u.closeDialog(); u.openTableTab("Demo", database.TableName{Schema: "main", Name: "demo"}, nil) })
+	waitUI(t, u, func() bool {
+		return !u.busy && u.isTable() && u.table.result != nil && len(u.catalogByName["Demo"].PrimaryKeys) == 1
+	})
+	u.post(func() { u.app.SetFocus(u.table) })
+	waitUI(t, u, func() bool {
+		w, h := screen.Size()
+		return u.table.HasFocus() && strings.Contains(lineText(screen, h-1, w), "a Add row")
+	})
+	screen.InjectKey(tcell.KeyRune, 'a', 0)
+	waitUI(t, u, func() bool {
+		return !u.modal && len(u.table.result.Rows) == 201 && u.table.row == 200 && u.table.top > 0 && u.table.HasFocus()
+	})
+	checked := make(chan struct{})
+	u.post(func() {
+		defer close(checked)
+		for _, cell := range u.table.result.Rows[200] {
+			if cell.Text != "" {
+				t.Error("new row should be blank")
+			}
+		}
+		if len(u.edits[-1].mutation.Changes) != 0 {
+			t.Error("blank row should omit unset values")
+		}
+	})
+	<-checked
+	pasteIntoScreen(screen, "20000")
+	waitUI(t, u, func() bool { return !u.modal && u.table.result.Rows[200][0].Text == "20000" })
+	screen.InjectKey(tcell.KeyRight, 0, 0)
+	value := "new'\tline\n雪"
+	pasteIntoScreen(screen, value)
+	waitUI(t, u, func() bool { return !u.modal && database.CellRaw(u.table.result.Rows[200][1]) == value })
+	screen.InjectKey(tcell.KeyInsert, 0, 0)
+	waitUI(t, u, func() bool { return !u.modal && len(u.table.result.Rows) == 202 && u.table.row == 201 })
+	screen.InjectKey(tcell.KeyDelete, 0, 0)
+	waitUI(t, u, func() bool { return !u.modal && len(u.table.result.Rows) == 201 && len(u.edits) == 1 })
+	screen.InjectKey(tcell.KeyF1, 0, 0)
+	waitUI(t, u, func() bool {
+		if !u.modal {
+			return false
+		}
+		w, h := screen.Size()
+		var text strings.Builder
+		for y := 0; y < h; y++ {
+			text.WriteString(lineText(screen, y, w))
+		}
+		return strings.Contains(text.String(), "a / Insert") && strings.Contains(text.String(), "Terminal paste")
+	})
+	screen.InjectKey(tcell.KeyEscape, 0, 0)
+	waitUI(t, u, func() bool { return !u.modal })
+	screen.InjectKey(tcell.KeyF6, 0, 0)
+	waitUI(t, u, func() bool { return !u.busy && !u.dirty() })
+	u.post(func() { filter := "WHERE id=20000"; u.openTableTab("Demo", *u.saved.Table, &filter) })
+	waitUI(t, u, func() bool {
+		return !u.busy && len(u.table.result.Rows) == 1 && database.CellRaw(u.table.result.Rows[0][1]) == value
+	})
+	u.post(func() { u.table.col = 1; u.app.SetFocus(u.table) })
+	waitUI(t, u, func() bool { return u.table.HasFocus() })
+	pasteIntoScreen(screen, "replacement")
+	waitUI(t, u, func() bool { return !u.modal && u.dirty() && u.table.result.Rows[0][1].Text == "replacement" })
+	screen.InjectKey(tcell.KeyF6, 0, 0)
+	waitUI(t, u, func() bool { return !u.busy && !u.dirty() && u.table.result.Rows[0][1].Text == "replacement" })
 }

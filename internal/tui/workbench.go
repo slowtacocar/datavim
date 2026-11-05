@@ -36,6 +36,7 @@ type Workbench struct {
 	nextTab           int
 	config            *appconfig.Config
 	modal             bool
+	dialogReturnFocus tview.Primitive
 	newTabPicker      bool
 	updates           chan func()
 	redraws           chan struct{}
@@ -70,15 +71,20 @@ func New(screen tcell.Screen, c *appconfig.Config) *Workbench {
 	toolbar := tview.NewFlex().AddItem(u.title, 0, 1, false).AddItem(button, 16, 0, false)
 	u.tabPages = tview.NewPages()
 	u.sidebar = newTabSidebar(u)
-	footer := tview.NewTextView().SetText(" ^Enter/F5 Run │ ^Space Tables │ F2 Connect │ ^T New │ ^[ / ^] Tabs │ F8 Close │ F4 Cancel │ ^Q Quit")
+	footer := tview.NewTextView().SetWrap(false)
 	footer.SetBackgroundColor(tcell.NewHexColor(0x243147))
 	body := tview.NewFlex().AddItem(u.sidebar, 28, 0, false).AddItem(u.tabPages, 0, 1, true)
+	lastHints := ""
 	u.app.SetBeforeDrawFunc(func(screen tcell.Screen) bool {
 		screen.HideCursor()
 		if u.workspaceTab == nil || !u.editor.HasFocus() {
 			screen.SetCursorStyle(tcell.CursorStyleDefault)
 		}
 		width, _ := screen.Size()
+		if hints := u.shortcutHints(width); hints != lastHints {
+			footer.SetText(hints)
+			lastHints = hints
+		}
 		sidebarWidth := min(36, max(24, width/4))
 		if width < 64 {
 			sidebarWidth = max(14, width/3)
