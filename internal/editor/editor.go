@@ -33,6 +33,7 @@ type Editor struct {
 	redraw                              func()
 	results                             func()
 	clipboard                           func(string)
+	clipboardRead                       func() (string, bool)
 	changed                             func(workspace.BufferSnapshot)
 	initial                             workspace.BufferSnapshot
 	exited                              func()
@@ -46,12 +47,13 @@ func New() *Editor {
 }
 
 type Options struct {
-	Initial     workspace.BufferSnapshot
-	OnRedraw    func()
-	OnResults   func()
-	OnClipboard func(string)
-	OnChange    func(workspace.BufferSnapshot)
-	OnExit      func()
+	Initial         workspace.BufferSnapshot
+	OnRedraw        func()
+	OnResults       func()
+	OnClipboard     func(string)
+	OnClipboardRead func() (string, bool)
+	OnChange        func(workspace.BufferSnapshot)
+	OnExit          func()
 }
 
 // Configure sets the initial buffer and callbacks before Start is called.
@@ -60,6 +62,7 @@ func (e *Editor) Configure(o Options) {
 	e.redraw = o.OnRedraw
 	e.results = o.OnResults
 	e.clipboard = o.OnClipboard
+	e.clipboardRead = o.OnClipboardRead
 	e.changed = o.OnChange
 	e.exited = o.OnExit
 }

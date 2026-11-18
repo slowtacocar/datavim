@@ -397,6 +397,9 @@ session manager are loaded.
 - Space+a selects all; Space+s saves; Space+q writes and quits.
 - Space+y copies a motion or visual selection through the terminal clipboard;
   Space+yy copies a line, including through SSH/tmux.
+- Standard yanks also copy through OSC 52. When the terminal does not answer
+  clipboard reads, `p` uses the last editor yank. The terminal's paste shortcut
+  can insert text copied from another app.
 - Visual J/K move selected lines; </> retain selections while indenting.
 - Ctrl+H/J/K/L navigate Neovim splits. Insert-mode Ctrl+J/K/P retain their editor
   behavior. Tab accepts completion; Enter inserts a newline.

@@ -28,7 +28,7 @@ type Workbench struct {
 	catalogByName  map[string]database.CatalogSnapshot
 	*workspaceTab
 	app               *tview.Application
-	screen            tcell.Screen
+	screen            *clipboardScreen
 	pages, tabPages   *tview.Pages
 	title             *tview.TextView
 	tabs              []*workspaceTab
@@ -51,10 +51,11 @@ type Workbench struct {
 
 func New(screen tcell.Screen, c *appconfig.Config) *Workbench {
 	ctx, cancel := context.WithCancel(context.Background())
+	terminal := &clipboardScreen{Screen: screen}
 	u := &Workbench{
 		connector: database.Connect,
-		app:       tview.NewApplication().SetScreen(screen).EnableMouse(true).EnablePaste(true),
-		screen:    screen, config: c,
+		app:       tview.NewApplication().SetScreen(terminal).EnableMouse(true).EnablePaste(true),
+		screen:    terminal, config: c,
 		updates: make(chan func(), 128), redraws: make(chan struct{}, 1),
 		ctx: ctx, cancel: cancel, saves: make(chan workspaceSave, 1),
 	}

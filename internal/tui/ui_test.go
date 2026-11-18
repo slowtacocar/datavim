@@ -233,7 +233,6 @@ func TestUIMouseSelectionAndTerminalClipboard(t *testing.T) {
 	u.post(u.closeDialog)
 	waitUI(t, u, func() bool { return !u.modal })
 	v := u.editor.Client()
-	v.Command("set clipboard=")
 	v.SetBufferLines(0, 0, -1, true, [][]byte{[]byte("alpha beta gamma")})
 	var gutter int
 	if err := v.ExecLua("return vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff", &gutter); err != nil {
@@ -260,6 +259,52 @@ func TestUIMouseSelectionAndTerminalClipboard(t *testing.T) {
 	screen.InjectKey(tcell.KeyRune, ' ', 0)
 	screen.InjectKey(tcell.KeyRune, 'y', 0)
 	waitUI(t, u, func() bool { return string(screen.GetClipboardData()) == "alpha" })
+}
+
+func TestUIEditorOSC52Clipboard(t *testing.T) {
+	u, screen, _ := startTestUI(t)
+	u.post(u.closeDialog)
+	waitUI(t, u, func() bool { return !u.modal })
+	v := u.editor.Client()
+	if err := v.SetBufferLines(0, 0, -1, true, [][]byte{[]byte("SELECT 1;")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Command("normal! yy"); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(screen.GetClipboardData()); got != "SELECT 1;\n" {
+		t.Fatalf("linewise yank sent %q to the terminal", got)
+	}
+
+	for _, tc := range []struct {
+		name      string
+		clipboard []byte
+		want      string
+	}{
+		{"terminal reply", []byte("SELECT 'café';\nSELECT 2;\n"), "SELECT 1;\nSELECT 'café';\nSELECT 2;"},
+		{"no terminal reply", nil, "SELECT 1;\nSELECT 1;"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			screen.SetClipboard(tc.clipboard)
+			if err := v.SetBufferLines(0, 0, -1, true, [][]byte{[]byte("SELECT 1;")}); err != nil {
+				t.Fatal(err)
+			}
+			if err := v.Command("normal! p"); err != nil {
+				t.Fatal(err)
+			}
+			lines, err := v.BufferLines(0, 0, -1, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var text []string
+			for _, line := range lines {
+				text = append(text, string(line))
+			}
+			if got := strings.Join(text, "\n"); got != tc.want {
+				t.Fatalf("put inserted %q, want %q", got, tc.want)
+			}
+		})
+	}
 }
 
 func TestUITableClipboard(t *testing.T) {

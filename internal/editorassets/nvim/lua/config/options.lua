@@ -40,9 +40,6 @@ opt.swapfile = false
 opt.confirm = true -- prompt to save instead of failing on :q with changes
 
 -- System clipboard
-if vim.fn.has("nvim-0.11") == 1 then
-  vim.g.clipboard = "osc52"
-end
 opt.clipboard = "unnamedplus"
 
 -- Performance / UX

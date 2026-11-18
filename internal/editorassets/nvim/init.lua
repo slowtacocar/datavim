@@ -9,6 +9,32 @@ end
 
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
+
+-- The host TUI owns the terminal and relays OSC 52 for embedded Neovim.
+local last_copy = { {}, "v" }
+local last_text
+local function copy(lines, register_type)
+  last_text = table.concat(lines, "\n")
+  -- Provider writes include an empty trailing item for linewise registers.
+  local register_lines = register_type == "V" and vim.list_slice(lines, 1, #lines - 1) or lines
+  last_copy = { register_lines, register_type }
+  vim.rpcrequest(1, "datavim.clipboard", last_text)
+end
+local function paste()
+  local text = vim.rpcrequest(1, "datavim.clipboard.read")
+  if type(text) ~= "string" or text == last_text then
+    return last_copy
+  end
+  local linewise = text:sub(-1) == "\n"
+  local lines = vim.split(linewise and text:sub(1, -2) or text, "\n", { plain = true })
+  return { lines, linewise and "V" or "v" }
+end
+vim.g.clipboard = {
+  name = "Datavim OSC 52",
+  copy = { ["+"] = copy, ["*"] = copy },
+  paste = { ["+"] = paste, ["*"] = paste },
+}
+
 require("config.options")
 -- Scratch consoles do not need on-disk undo files.
 vim.opt.undofile = false
@@ -62,17 +88,21 @@ end, { desc = "Save & close buffer" })
 map("n", "<leader>W", function() require("mini.bufremove").delete(0, true) end,
   { desc = "Delete buffer (force, discard changes)" })
 
--- nvim --embed has an RPC channel in place of a terminal. Send clipboard text
--- to the host TUI so OSC 52 reaches the real terminal, including over SSH.
-local function copy(lines, register_type)
-  local text = table.concat(lines, "\n") .. (register_type == "V" and "\n" or "")
-  vim.rpcnotify(1, "datavim.clipboard", text)
+local function copy_selection(keys)
+  local unnamed = vim.fn.getreginfo('"')
+  local saved_z = vim.fn.getreginfo("z")
+  vim.cmd.normal({ args = { keys .. '"zy' }, bang = true })
+  local lines = vim.fn.getreg("z", 1, true)
+  local register_type = vim.fn.getregtype("z")
+  if register_type == "V" then
+    lines[#lines + 1] = ""
+  end
+  vim.fn.setreg("z", saved_z)
+  vim.fn.setreg('"', { points_to = unnamed.points_to or "0" })
+  copy(lines, register_type)
 end
 function _G.DatavimCopy(kind)
-  local save = vim.fn.getreginfo('"')
-  vim.cmd.normal({ args = { "`[" .. (kind == "line" and "V" or "v") .. "`]y" }, bang = true })
-  copy(vim.fn.getreg('"', 1, true), vim.fn.getregtype('"'))
-  vim.fn.setreg('"', save)
+  copy_selection("`[" .. (kind == "line" and "V" or "v") .. "`]")
 end
 map("n", "<leader>y", function()
   vim.go.operatorfunc = "v:lua.DatavimCopy"
@@ -80,12 +110,7 @@ map("n", "<leader>y", function()
 end, { expr = true, desc = "Copy via OSC 52" })
 map("n", "<leader>yy", "<leader>y_", { remap = true, desc = "Copy line via OSC 52" })
 map("x", "<leader>y", function()
-  local save = vim.fn.getreginfo('"')
-  local saved_z = vim.fn.getreginfo("z")
-  vim.cmd.normal({ args = { '"zy' }, bang = true })
-  copy(vim.fn.getreg("z", 1, true), vim.fn.getregtype("z"))
-  vim.fn.setreg("z", saved_z)
-  vim.fn.setreg('"', save)
+  copy_selection("")
 end, { desc = "Copy selection via OSC 52" })
 
 -- Navigation stays in Neovim when a split exists in that direction; otherwise

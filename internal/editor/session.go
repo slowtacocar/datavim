@@ -37,10 +37,19 @@ func (e *Editor) Start(ctx context.Context, full bool, width, height int) error 
 			e.results()
 		}
 	})
-	v.RegisterHandler("datavim.clipboard", func(text string) {
+	v.RegisterHandler("datavim.clipboard", func(text string) error {
 		if e.clipboard != nil {
 			e.clipboard(text)
 		}
+		return nil
+	})
+	v.RegisterHandler("datavim.clipboard.read", func() (*string, error) {
+		if e.clipboardRead != nil {
+			if text, ok := e.clipboardRead(); ok {
+				return &text, nil
+			}
+		}
+		return nil, nil
 	})
 	v.RegisterHandler("datavim.buffer", func(lines []string, filename string, row, col int, modified bool, revision int) {
 		if e.changed != nil {

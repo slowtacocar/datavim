@@ -142,7 +142,8 @@ func (u *Workbench) createTab(saved workspace.SavedTab) *workspaceTab {
 				}
 			})
 		},
-		OnClipboard: func(text string) { u.post(func() { u.screen.SetClipboard([]byte(text)) }) },
+		OnClipboard:     func(text string) { u.screen.SetClipboard([]byte(text)) },
+		OnClipboardRead: func() (string, bool) { return u.screen.readClipboard(t.ctx) },
 		OnExit: func() {
 			u.post(func() {
 				if !t.closed {
